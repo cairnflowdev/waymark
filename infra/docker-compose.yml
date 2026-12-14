@@ -1,0 +1,116 @@
+name: waymark-cairnflow
+
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: waymark-seaweedfs
+    command: >
+      server
+      -dir=/data
+      -ip=seaweedfs
+      -master.port=9333
+      -volume.port=8085
+      -filer
+      -filer.port=8888
+      -s3
+      -s3.port=8333
+      -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+    volumes:
+      - seaweedfs-data:/data
+      - ./seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9333/cluster/status"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  seaweedfs-init:
+    image: chrislusf/seaweedfs:latest
+    container_name: waymark-seaweedfs-init
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          echo "s3.bucket.create -name waymark" | weed shell -master=seaweedfs:9333 && break
+          sleep 1
+        done
+        echo "Bucket 'waymark' ready."
+    restart: "no"
+
+  cairnflow-node-a:
+    image: ${CAIRNFLOW_IMAGE:-ghcr.io/cairnflowdev/cairnflow:v0.1.0-beta.2}
+    container_name: cairnflow-node-a
+    depends_on:
+      seaweedfs-init:
+        condition: service_completed_successfully
+    command:
+      - "--node-id=node-a"
+      - "--host=0.0.0.0"
+      - "--port=8080"
+      - "--internal-port=8081"
+      - "--advertise-host=cairnflow-node-a"
+      - "--main-store=s3://waymark/cluster"
+      - "--partitions=4"
+      - "--lease-ttl-ms=5000"
+      - "--ui-cookie-secure=off"
+      - "--ui-env-label=waymark-local"
+    environment:
+      AWS_ACCESS_KEY_ID: waymark
+      AWS_SECRET_ACCESS_KEY: waymark-local-secret-key
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT: http://seaweedfs:8333
+      AWS_ENDPOINT_URL: http://seaweedfs:8333
+      AWS_ALLOW_HTTP: "true"
+      AWS_VIRTUAL_HOSTED_STYLE_REQUEST: "false"
+      CAIRNFLOW_ADMIN_KEY: ${CAIRNFLOW_ADMIN_KEY:-cf_local_waymark_cluster_admin_key_change_in_prod_0123456789}
+      CAIRNFLOW_CLUSTER_SECRET: ${CAIRNFLOW_CLUSTER_SECRET:-waymark_local_cluster_secret_must_be_at_least_32_bytes_long_01}
+      CAIRNFLOW_IDENTITY_MASTER: ${CAIRNFLOW_IDENTITY_MASTER:-waymark_local_identity_master_must_be_at_least_32_bytes_long_01}
+    ports:
+      - "8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Stateless: ZERO local volumes attached
+    restart: "no"
+
+  cairnflow-node-b:
+    image: ${CAIRNFLOW_IMAGE:-ghcr.io/cairnflowdev/cairnflow:v0.1.0-beta.2}
+    container_name: cairnflow-node-b
+    depends_on:
+      seaweedfs-init:
+        condition: service_completed_successfully
+    command:
+      - "--node-id=node-b"
+      - "--host=0.0.0.0"
+      - "--port=8080"
+      - "--internal-port=8081"
+      - "--advertise-host=cairnflow-node-b"
+      - "--main-store=s3://waymark/cluster"
+      - "--partitions=4"
+      - "--lease-ttl-ms=5000"
+      - "--ui-cookie-secure=off"
+      - "--ui-env-label=waymark-local"
+    environment:
+      AWS_ACCESS_KEY_ID: waymark
+      AWS_SECRET_ACCESS_KEY: waymark-local-secret-key
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT: http://seaweedfs:8333
+      AWS_ENDPOINT_URL: http://seaweedfs:8333
+      AWS_ALLOW_HTTP: "true"
+      AWS_VIRTUAL_HOSTED_STYLE_REQUEST: "false"
+      CAIRNFLOW_ADMIN_KEY: ${CAIRNFLOW_ADMIN_KEY:-cf_local_waymark_cluster_admin_key_change_in_prod_0123456789}
+      CAIRNFLOW_CLUSTER_SECRET: ${CAIRNFLOW_CLUSTER_SECRET:-waymark_local_cluster_secret_must_be_at_least_32_bytes_long_01}
+      CAIRNFLOW_IDENTITY_MASTER: ${CAIRNFLOW_IDENTITY_MASTER:-waymark_local_identity_master_must_be_at_least_32_bytes_long_01}
+    ports:
+      - "8090:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Stateless: ZERO local volumes attached
+    restart: "no"
+
+volumes:
+  seaweedfs-data:

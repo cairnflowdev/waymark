@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & secrets (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+.env.cairn
+
+# Build outputs
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local infra volumes
+infra/data/

@@ -1,0 +1,20 @@
+{
+  "name": "waymark",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Durable AI Deep-Research & Living Radar Studio powered by Cairnflow (0 DBs, 0 Redis, 1 S3 bucket)",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "infra:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
+    "infra:reset": "docker compose -f infra/docker-compose.yml --env-file .env down -v",
+    "bootstrap": "node --experimental-strip-types infra/bootstrap/setup.ts",
+    "dev:agent": "pnpm --filter @waymark/agent-ts dev",
+    "dev:web": "pnpm --filter @waymark/web dev",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build"
+  }
+}
